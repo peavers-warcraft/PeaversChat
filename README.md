@@ -50,7 +50,7 @@ Scenarios driven against the real addon source, outside the game:
 | told to re-apply, 1/sec | 0.00 | 27.0 | 27.0 calls to re-apply the skin to every window when nothing has changed |
 | idle, chat on screen | 0.00 | - | 0 OnUpdate handlers installed anywhere in the addon |
 
-<sub>6,703 lines of Lua · 259.3 KB packaged · no bundled libraries</sub>
+<sub>6,704 lines of Lua · 259.3 KB packaged · no bundled libraries</sub>
 
 <!-- perf:end -->
 
