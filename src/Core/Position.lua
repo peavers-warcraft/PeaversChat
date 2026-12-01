@@ -226,7 +226,8 @@ local function SyncStore()
     lastStored = key
 
     local blob, presets = LayoutsForSave()
-    local active = blob and blob.activeLayout
+    if not blob then return end
+    local active = blob.activeLayout
     if type(active) ~= "number" or active <= presets then return end
     local layout = blob.layouts[active]
     if type(layout) ~= "table" or layout.layoutType == layoutTypes.Preset then return end
