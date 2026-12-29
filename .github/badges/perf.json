@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "label": "ultra performance",
-  "message": "27 calls/sec",
-  "color": "brightgreen"
+  "message": "over budget",
+  "color": "red"
 }

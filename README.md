@@ -29,11 +29,11 @@ the build fails.
 
 <!-- perf:begin -->
 
-> Measured on every push by the Ultra Performance harness. The build fails if any number here exceeds the budget in `perf/budget.json`.
+> **Budget exceeded.** These numbers are published as measured.
 
 | Check | Measured | Budget | |
 |---|---:|---:|:--:|
-| Packaged size | 259.3 KB | 260 KB | pass |
+| Packaged size | 260.3 KB | 260 KB | FAIL |
 | Bundled libraries | 0 | 0 | pass |
 | Widget calls per frame | 0 | 0 | pass |
 | Widget calls per second while idle | 0 | 0 | pass |
@@ -45,12 +45,12 @@ Scenarios driven against the real addon source, outside the game:
 |---|---:|---:|---|
 | chat flowing, 10 messages/sec | 0.00 | 0.0 | 0.00 client calls per message: the matcher is pure string work and never touches a widget |
 | trade chat, 10 lines/sec, 1 in 5 a guild advert | 0.00 | 8.0 | 4 client calls per hidden advert, asking who the sender is to you; none for any other line |
-| switching tabs, 1/sec | 0.00 | 11.9 | 12 calls to repaint the whole tab row; 832 calls to skin every window at login, once |
+| switching tabs, 1/sec | 0.00 | 11.9 | 12 calls to repaint the whole tab row; 826 calls to skin every window at login, once |
 | combat log flooding, 300 lines/sec | 0.00 | 0.6 | 1 repaint(s) for 3000 combat log lines and 0 for 3000 dock updates: after the first, there is nothing to say |
 | told to re-apply, 1/sec | 0.00 | 27.0 | 27.0 calls to re-apply the skin to every window when nothing has changed |
 | idle, chat on screen | 0.00 | - | 0 OnUpdate handlers installed anywhere in the addon |
 
-<sub>6,704 lines of Lua · 259.3 KB packaged · no bundled libraries</sub>
+<sub>6,724 lines of Lua · 260.3 KB packaged · no bundled libraries</sub>
 
 <!-- perf:end -->
 
