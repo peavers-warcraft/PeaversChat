@@ -706,6 +706,25 @@ local function RestoreFont(frame)
 end
 
 --------------------------------------------------------------------------------
+-- Scrollback
+--------------------------------------------------------------------------------
+
+--- Whether the message buffer can be resized without breaking the client's chat.
+---
+--- SetMaxLines copies every line already in the window into a new table. Lines
+--- printed by addons are tainted, so the new table is too, and from then on so
+--- is every AddMessage to that window. In a battleground the client sums up who
+--- joined and left, adds that line, then walks a table of names that tainted
+--- code may not touch. The walk fails before its timer is reset, so it fails
+--- again every frame until a reload, and the error names whichever addon had
+--- printed a line rather than this one.
+---
+--- Clients with secret values are the ones with tables like that.
+function Skin.CanResizeBuffer()
+    return type(_G.issecretvalue) ~= "function"
+end
+
+--------------------------------------------------------------------------------
 -- The handler
 --------------------------------------------------------------------------------
 
@@ -739,11 +758,10 @@ local function Apply(frame)
     if frame.SetFading then frame:SetFading(cfg.fading and true or false) end
     if frame.SetTimeVisible then frame:SetTimeVisible(cfg.timeVisible or 120) end
 
-    -- Guarded on the value: SetMaxLines discards the buffer, so calling it every
-    -- refresh would wipe the history whenever a slider moved. 0 means never call
-    -- it at all - the one thing here that touches where messages are kept, so it
-    -- has to be eliminable.
-    if frame.SetMaxLines and cfg.maxLines and cfg.maxLines > 0
+    -- Guarded on the value, so a refresh that moved some other slider does not
+    -- rebuild the history. 0 means never call it at all, and so does a client
+    -- where the rebuild is unsafe - see Skin.CanResizeBuffer.
+    if Skin.CanResizeBuffer() and frame.SetMaxLines and cfg.maxLines and cfg.maxLines > 0
         and frame.__pcMaxLines ~= cfg.maxLines then
         -- Remembered, so switching the addon off really does put it back.
         if frame.__pcOrigMaxLines == nil and frame.GetMaxLines then

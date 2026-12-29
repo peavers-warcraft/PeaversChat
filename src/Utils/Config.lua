@@ -116,7 +116,8 @@ local PC_DEFAULTS = {
 
     -- Blizzard keeps 128 lines. A copy button is worth much more against a
     -- buffer you can actually scroll back through, and the cost of a longer one
-    -- is memory the client was going to allocate lazily anyway.
+    -- is memory the client was going to allocate lazily anyway. Ignored where
+    -- resizing breaks battleground chat - see Skin.CanResizeBuffer.
     maxLines = 1000,
 
     ----------------------------------------------------------------------------
