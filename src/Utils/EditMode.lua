@@ -218,6 +218,7 @@ EditMode.ENTRIES = {
     {
         key = "maxLines", label = "Scrollback Lines", kind = "slider", section = "text",
         min = 100, max = 5000, step = 100, default = 1000,
+        hidden = function() return not PC.Skin.CanResizeBuffer() end,
     },
     {
         key = "timestamps", label = "Timestamps", kind = "dropdown", section = "text",
