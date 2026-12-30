@@ -25,6 +25,7 @@ function ConfigUI:BuildInfoPage(parentFrame)
         { command = "/pchat copy", desc = "copy the chat window on top" },
         { command = "/pchat buttons", desc = "show or hide every button at once" },
         { command = "/pchat ads", desc = "see the guild adverts that were hidden, and why" },
+        { command = "/pchat spam on", desc = "hide skill link spam and repeated lines" },
         { command = "/pchat disable", desc = "hand chat back to Blizzard" },
 
         { header = "Clickable URLs" },
@@ -48,6 +49,15 @@ function ConfigUI:BuildInfoPage(parentFrame)
             "because joining it is asking for exactly this. /pchat ads lists every " ..
             "line hidden this session with the reason; /pchat ads add and remove " ..
             "edit the word list, where * matches anything.",
+
+        { header = "Chat spam" },
+        "Also off until you switch it on, under Filters or with /pchat spam on. " ..
+            "It hides lines that are only spell, talent or achievement links with " ..
+            "a word or two around them, lines with the same link three times, and " ..
+            "a line the same person already said in the last five minutes. " ..
+            "Questions, trades and group searches with a link in them are left " ..
+            "alone, and so are whispers, friends, guildmates and your group. " ..
+            "/pchat spam lists what was hidden.",
 
         { header = "Copying" },
         "The game has no clipboard API. The only way text leaves WoW is through " ..

@@ -454,6 +454,14 @@ EditMode.ENTRIES = {
             .. "group are never hidden. /pchat ads shows what went and why; "
             .. "/pchat ads words edits the list.",
     },
+    {
+        key = "hideChatSpam", label = "Hide Skill And Repeat Spam", kind = "checkbox",
+        section = "filters", default = false,
+        desc = "Hides lines that are only spell, talent or achievement links, and "
+            .. "the same line repeated by one person within five minutes, in public "
+            .. "channels, say and yell. Friends, guildmates and your group are never "
+            .. "hidden. /pchat spam shows what went and why.",
+    },
 }
 
 --------------------------------------------------------------------------------

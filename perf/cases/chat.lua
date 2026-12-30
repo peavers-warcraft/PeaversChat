@@ -498,6 +498,8 @@ PC.Config = {
     guildAdWords = { "recruit", "<*>" },
     -- Already told, so the one-time notice does not print into the harness.
     guildAdsNoticed = true,
+    hideChatSpam = false,
+    chatSpamNoticed = true,
     debugMode = false,
     Save = function() end,
 }
@@ -514,6 +516,7 @@ Load("Core/Buttons.lua")
 Load("Core/ScrollBar.lua")
 Load("Core/Links.lua")
 Load("Core/GuildAds.lua")
+Load("Core/ChatSpam.lua")
 Load("Core/Copy.lua")
 Load("Core/Channels.lua")
 
@@ -764,6 +767,133 @@ local perTradeLine = Stubs.TotalCalls() / 400
 local perAdvert = Stubs.TotalCalls() / tradeHidden
 
 assert(tradeHidden == 80, ("%d of 400 trade lines hidden, expected 80"):format(tradeHidden))
+
+--------------------------------------------------------------------------------
+-- Chat spam
+--
+-- Skill links with nothing said around them, and one person saying the same
+-- thing over and over. Every line below comes from a sender of its own unless
+-- the test is about repeating.
+--------------------------------------------------------------------------------
+
+local strangers = 0
+local function Stranger()
+    strangers = strangers + 1
+    return "Player-1-S" .. strangers
+end
+
+local linkIDs, nextLinkID = {}, 1953
+local function Link(kind, name)
+    -- An id of its own per name, as the client's links have.
+    if not linkIDs[name] then
+        nextLinkID = nextLinkID + 1
+        linkIDs[name] = nextLinkID
+    end
+    return ("|cff71d5ff|H%s:%d:0|h[%s]|h|r"):format(kind, linkIDs[name], name)
+end
+
+local BLINK, KICK, FIREBALL = Link("spell", "Blink"), Link("spell", "Kick"), Link("spell", "Fireball")
+local SWORD = Link("item", "Thunderfury, Blessed Blade of the Windseeker")
+
+local SPAM = {
+    BLINK,
+    "lol " .. BLINK,
+    BLINK .. " " .. KICK .. FIREBALL,
+    "{skull} " .. Link("talent", "Hot Streak") .. "!!!",
+    "|cnIQ4:|Hachievement:6:x|h[Level 10]|h|r gg",
+    SWORD .. SWORD .. SWORD,
+}
+
+local NOT_SPAM = {
+    "what is " .. BLINK,
+    BLINK .. "?",
+    "what's " .. BLINK,
+    SWORD .. " " .. Link("achievement", "Ahead of the Curve"),
+    BLINK .. " |Hurl:www.example.com|h[www.example.com]|h",
+    "group for " .. Link("achievement", "Ahead of the Curve"),
+    -- One name, three item levels: three things for sale.
+    "WTS |Hitem:1::1|h[Boots]|h |Hitem:1::2|h[Boots]|h |Hitem:1::3|h[Boots]|h",
+    "LFM " .. Link("achievement", "Ahead of the Curve"),
+    "LF " .. Link("enchant", "Enchant Weapon - Crusader"),
+    Link("trade", "Blacksmithing"),
+    SWORD,
+    "WTS " .. SWORD .. " 500g",
+    KICK .. " 5g",
+    "open with " .. KICK .. " then " .. BLINK .. " and then " .. FIREBALL,
+    KICK .. " got nerfed again in the patch",
+    "no links here at all",
+}
+
+local trade = chatFrames[1]
+assert(Deliver(trade, "CHAT_MSG_CHANNEL", BLINK, { guid = Stranger() }) == false,
+    "spam was hidden while the setting was off")
+
+-- On by itself, with the advert half off: the shared filter has to stay on and
+-- has to stop hiding adverts.
+PC.Config.hideGuildAds, PC.Config.hideChatSpam = false, true
+PC.GuildAds:Sync()
+assert(PC.GuildAds:IsInstalled(), "the filter came off with spam still being hidden")
+assert(Deliver(trade, "CHAT_MSG_CHANNEL", ADVERTS[1], { guid = Stranger() }) == false,
+    "an advert was hidden with only the spam setting on")
+
+for _, line in ipairs(SPAM) do
+    assert(Deliver(trade, "CHAT_MSG_CHANNEL", line, { guid = Stranger() }) == true, "spam not hidden: " .. line)
+end
+for _, line in ipairs(NOT_SPAM) do
+    assert(Deliver(trade, "CHAT_MSG_CHANNEL", line, { guid = Stranger() }) == false, "ordinary line hidden: " .. line)
+end
+
+do
+    local who = Stranger()
+    local function Say(text, guid) return Deliver(trade, "CHAT_MSG_CHANNEL", text, { guid = guid or who }) end
+
+    assert(Say("WTS boosts, cheap and fast") == false, "the first copy of a line was hidden")
+    assert(Say("wts BOOSTS cheap and fast!!! {star}") == true, "a dressed-up repeat was not hidden")
+    assert(Say("WTS boosts, cheap and fast", Stranger()) == false, "somebody else's first copy was hidden")
+    assert(Say("inv pls") == false and Say("inv pls") == false, "a short reply said twice was hidden")
+
+    assert(Say("Спасибо!") == false and Say("Спасибо!") == false, "a short Cyrillic reply said twice was hidden")
+    assert(Say("Продаю бусты быстро") == false and Say("Продаю бусты быстро!") == true,
+        "a repeated Cyrillic line was not hidden")
+    assert(Say("WTS |Hitem:1::1|h[Boots of Speed]|h") == false and Say("WTS |Hitem:1::2|h[Boots of Speed]|h") == false,
+        "a different item with the same name was taken for a repeat")
+    assert(Say("wts:!! |Hitem:1::1|h[Boots of Speed]|h") == true, "a repeated item line was not hidden")
+
+    Stubs.time = Stubs.time + 299
+    assert(Say("WTS boosts, cheap and fast") == true, "a repeat inside five minutes was not hidden")
+    Stubs.time = Stubs.time + 2
+    assert(Say("WTS boosts, cheap and fast") == false, "a line was not shown again after five minutes")
+    assert(Say("WTS boosts, cheap and fast") == true, "the five minutes did not start over")
+
+    -- One line in several windows is one line, not a repeat of itself.
+    for i = 1, 3 do
+        assert(Deliver(chatFrames[i], "CHAT_MSG_CHANNEL", "selling flasks in the city", { lineID = 999998, guid = who }) == false,
+            "a line was taken for a repeat of itself in another window")
+    end
+
+    for _ = 1, 2 do
+        assert(Deliver(trade, "CHAT_MSG_CHANNEL", ADVERTS[1],
+            { channel = "4. GuildRecruitment - City", base = "GuildRecruitment - City", guid = who }) == false,
+            "a repeated advert in the GuildRecruitment channel was hidden as spam")
+    end
+
+    friendGUID = Stranger()
+    assert(Say(BLINK, friendGUID) == false, "a friend's skill link was hidden")
+    friendGUID = nil
+    assert(Deliver(trade, "CHAT_MSG_WHISPER", BLINK, { guid = Stranger() }) == false, "a whisper was hidden as spam")
+end
+
+-- Both halves on, nothing hidden: still nothing asked of the client but the time.
+PC.Config.hideGuildAds = true
+PC.GuildAds:Sync()
+Stubs.ResetCounts()
+for i = 1, 400 do
+    Deliver(trade, "CHAT_MSG_CHANNEL", SAMPLE[((i - 1) % #SAMPLE) + 1], { guid = Stranger() })
+end
+assert(Stubs.TotalCalls() == 0, "an ordinary line started asking the client things with spam hiding on")
+
+PC.Config.hideChatSpam = false
+PC.GuildAds:Sync()
 
 --------------------------------------------------------------------------------
 -- A big pull

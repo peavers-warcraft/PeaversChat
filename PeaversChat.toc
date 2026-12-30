@@ -29,6 +29,7 @@ src\Core\Buttons.lua
 src\Core\ScrollBar.lua
 src\Core\Links.lua
 src\Core\GuildAds.lua
+src\Core\ChatSpam.lua
 src\Core\Copy.lua
 src\Core\Channels.lua
 src\Core\Diagnostics.lua
