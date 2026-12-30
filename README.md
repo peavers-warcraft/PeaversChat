@@ -58,6 +58,7 @@ The zeroes are the point, so they are worth explaining:
 
 - **A chat message costs nothing.** The URL matcher is pure string work, and it bails on a plain substring search before any pattern matching unless the line contains a dot or an at-sign. The guild advert filter is the same: a handful of plain searches, and nothing more unless the line mentions something an advert would. Neither touches a widget, which is why the per-message figure is a flat zero rather than a small number — and the case fails the build if it ever is not.
 - **A hidden advert costs four questions.** Once a line has read as an advert, the client is asked whether its sender is a friend, a Battle.net friend, a guildmate or in your group, because those are never hidden. That is the only client call anywhere on the message path, and it is only ever made for a line that is about to be hidden. Each line is judged once, however many chat windows it is delivered to.
+- **Hiding spam costs a clock read.** Spotting a repeat means remembering what was said, so with that setting on each public line is reduced to its letters, stored for at most ten minutes and stamped with the time. The four questions above are still only asked about a line about to be hidden.
 - **Nothing repaints per chat line.** The client calls `FCF_StartAlertFlash` for every message arriving in a window that is not on screen — every combat-log line during a pull. Both hooks on that path decide they have nothing to do in a single field read, and the case fails the build if that ever regresses: 3000 combat-log lines cause one repaint, and 3000 dock updates cause none.
 - **Nothing runs per frame.** There is no `OnUpdate` installed anywhere in the addon and nothing on a timer. The skin is re-asserted from the events that disturb it — docking, the options panel, a loading screen — not from a ticker checking whether anything moved. The single exception is while you physically drag the optional scroll bar's thumb: that handler goes on at mouse-down and comes off at mouse-up, which is why the hunt below still finds none.
 - **The skin is built once.** One backdrop frame per window carrying five textures — a fill and four hairline edges — created the first time the window is seen and afterwards only recoloured and re-anchored.
@@ -75,6 +76,7 @@ than anybody switches tabs.
 - Boxed tabs: no textures, no gold blink, a line under the tab you are reading in your class colour, the accent or a colour of your own, in a font of your choosing. Plain text tabs are one setting away
 - Clickable URLs, with a matcher careful enough not to turn "ok.thanks" into a link
 - Optional guild recruitment filter for Trade, General, LookingForGroup, say, yell and stranger whispers — off until you switch it on, with a list of everything it hid, and why, one command away
+- Optional spam filter for lines that are only skill, talent or achievement links, and for the same line repeated by one person — also off until you switch it on, with the same log
 - Tabs sit inside the window: the background reaches up over the tab strip rather than stopping underneath it
 - Tabs stay readable instead of fading out when the mouse is elsewhere
 - The window is placed before it is drawn: its spot and size are written into your Edit Mode layout, so it does not load in one place and jump to another
@@ -104,9 +106,11 @@ Out of the box every button around the chat frame is hidden except the one that 
 - `/pchat ads on` / `/pchat ads off` - Hide guild adverts, or stop
 - `/pchat ads words` - The words that hide a line on their own
 - `/pchat ads add <word>` / `/pchat ads remove <word>` - Edit that list; `*` matches anything
+- `/pchat spam` - Show the lines hidden this session, and why
+- `/pchat spam on` / `/pchat spam off` - Hide skill link spam and repeated lines, or stop
 - `/pchat enable` / `/pchat disable` - Turn the addon on, or hand chat back to Blizzard
 - `/pchat reset` - Reset the chat layout to the client's own, then reskin it
-- `/pchat safe` - Toggle off everything that touches an incoming line: the URL filter, the guild advert filter and the channel abbreviations
+- `/pchat safe` - Toggle off everything that touches an incoming line: the URL filter, the advert and spam filter and the channel abbreviations
 - `/pchat info` - Print what is currently skinned
 - `/pchat style` - Show where each window's background is drawn
 - `/pchat channels` - Show what was changed in the channel format strings
@@ -146,6 +150,24 @@ Nothing disappears unseen. The first time a line is hidden, chat says so, and
 `/pchat ads` opens every line hidden this session in the copy window with the
 evidence that hid it — so something hidden by mistake can be found, and the word
 that caught it taken off the list.
+
+### Chat spam
+
+Off by default as well. Switch it on under **Filters** or with `/pchat spam on`.
+In public channels, say and yell it hides:
+
+- **Skill links with nothing said around them.** One or more spell, talent or
+  achievement links with at most a word or two beside them. A question, a price,
+  a trade or a group search with a link in it is left alone, and so are bare
+  item, enchant and profession links, which are how people trade.
+- **The same link three times in one line**, whatever kind of link it is.
+- **The same line again from the same person within five minutes.** The first
+  copy is always shown, and one more every five minutes while it goes on. Case,
+  punctuation and raid icons do not make it a different line, and short replies
+  are never counted.
+
+The people who are never hidden are the same as above, and hidden lines go in the
+same log, which `/pchat spam` also opens.
 
 ### Copying
 

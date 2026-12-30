@@ -51,6 +51,10 @@
 -- line hidden by mistake is something you can find, not a message that never
 -- arrived.
 --
+-- The filter itself is shared: when chat spam is being hidden too, the rules in
+-- ChatSpam.lua are asked about whatever is not an advert, and the exceptions,
+-- the log and the failure limit below cover both.
+--
 -- Cost: a line that mentions no guild, no recruiting, no charter, no listed
 -- word and carries no angle bracket or club link costs one lower() and a
 -- handful of plain finds.
@@ -273,6 +277,7 @@ end
 --- "[Guild: Ascend]" is read as words and an item link is read as its name.
 local function Readable(msg)
     local text = gsub(msg, "|c%x%x%x%x%x%x%x%x", "")
+    text = gsub(text, "|cn[^:|]*:", "")
     text = gsub(text, "|r", "")
     text = gsub(text, "|H.-|h(.-)|h", "%1")
     text = gsub(text, "|T.-|t", "")
@@ -457,7 +462,7 @@ local WHERE = {
     CHAT_MSG_WHISPER = "Whisper",
 }
 
-local function Remember(event, author, channelName, msg, found)
+local function Remember(event, author, channelName, msg, why, spam)
     hiddenCount = hiddenCount + 1
 
     local where = WHERE[event]
@@ -469,7 +474,7 @@ local function Remember(event, author, channelName, msg, found)
         where = where,
         who = type(author) == "string" and author or "?",
         text = Readable(msg),
-        why = table.concat(found, ", "),
+        why = why,
     }
     if #hidden > KEPT then table.remove(hidden, 1) end
 
@@ -478,13 +483,16 @@ local function Remember(event, author, channelName, msg, found)
     -- notice is not written into a chat frame from inside another frame's
     -- message filter.
     local cfg = PC.Config
-    if not cfg.guildAdsNoticed then
-        cfg.guildAdsNoticed = true
+    local noticed = spam and "chatSpamNoticed" or "guildAdsNoticed"
+    if not cfg[noticed] then
+        cfg[noticed] = true
         if cfg.Save then cfg:Save() end
         local say = function()
-            print("|cff3abdf7PeaversChat|r hid a guild advert in " .. where
-                .. ". |cffffffff/pchat ads|r shows everything it hides and why; "
-                .. "|cffffffff/pchat ads off|r turns it off.")
+            local command = spam and "/pchat spam" or "/pchat ads"
+            print("|cff3abdf7PeaversChat|r hid " .. (spam and "spam" or "a guild advert")
+                .. " in " .. where .. ". |cffffffff" .. command
+                .. "|r shows everything it hides and why; |cffffffff" .. command
+                .. " off|r turns it off.")
         end
         if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0, say) else say() end
     end
@@ -496,9 +504,9 @@ end
 
 function GuildAds:Show()
     if #hidden == 0 then
-        PeaversCommons.Utils.Print(PC, PC.Config.hideGuildAds
-            and "No guild adverts hidden since you logged in."
-            or "Guild adverts are not being hidden. /pchat ads on starts.")
+        PeaversCommons.Utils.Print(PC, (PC.Config.hideGuildAds or PC.Config.hideChatSpam)
+            and "Nothing hidden since you logged in."
+            or "Nothing is being hidden. /pchat ads on hides guild adverts, /pchat spam on hides spam.")
         return
     end
 
@@ -510,8 +518,8 @@ function GuildAds:Show()
     end
 
     local title = hiddenCount > #hidden
-        and ("Hidden guild adverts - newest %d of %d"):format(#hidden, hiddenCount)
-        or ("Hidden guild adverts - %d"):format(#hidden)
+        and ("Hidden chat lines - newest %d of %d"):format(#hidden, hiddenCount)
+        or ("Hidden chat lines - %d"):format(#hidden)
 
     PC.Copy:Show(title, table.concat(lines, "\n"))
 end
@@ -538,16 +546,29 @@ local function NoteFailure(err)
     failures = failures + 1
 
     if PC.Config.debugMode then
-        print("|cff3abdf7PeaversChat|r: guild advert filter error: " .. tostring(err))
+        print("|cff3abdf7PeaversChat|r: chat filter error: " .. tostring(err))
     end
 
     if failures >= FAILURE_LIMIT and not surrendered then
         surrendered = true
         GuildAds:Sync()
-        print("|cff3abdf7PeaversChat|r: no longer hiding guild adverts - the filter "
+        print("|cff3abdf7PeaversChat|r: no longer hiding adverts or spam - the filter "
             .. "errored " .. FAILURE_LIMIT .. " times and chat matters more. "
-            .. "/pchat ads on tries again.")
+            .. "/pchat ads on or /pchat spam on tries again.")
     end
+end
+
+--- Why the text reads as a guild advert here, or nil.
+local function AdvertReason(event, msg, channelBase)
+    local found, score = Evidence(msg)
+    if not found or score < THRESHOLD then return nil end
+
+    if event == "CHAT_MSG_CHANNEL" and type(channelBase) == "string"
+        and find(lower(channelBase), "recruit", 1, true) then
+        return nil
+    end
+    if event == "CHAT_MSG_WHISPER" and not WhispersInline() then return nil end
+    return table.concat(found, ", ")
 end
 
 local function Judge(event, msg, author, channelName, flags, channelBase, guid)
@@ -558,18 +579,16 @@ local function Judge(event, msg, author, channelName, flags, channelBase, guid)
         return false
     end
 
-    local found, score = Evidence(msg)
-    if score < THRESHOLD then return false end
-
     if flags == "GM" or flags == "DEV" then return false end
-    if event == "CHAT_MSG_CHANNEL" and type(channelBase) == "string"
-        and find(lower(channelBase), "recruit", 1, true) then
-        return false
-    end
-    if event == "CHAT_MSG_WHISPER" and not WhispersInline() then return false end
-    if KnownSender(guid) then return false end
 
-    Remember(event, author, channelName, msg, found)
+    local cfg = PC.Config
+    local why, spam = cfg.hideGuildAds and AdvertReason(event, msg, channelBase) or nil, false
+    if not why and cfg.hideChatSpam then
+        why, spam = PC.ChatSpam:Reason(event, msg, author, guid), true
+    end
+    if not why or KnownSender(guid) then return false end
+
+    Remember(event, author, channelName, msg, why, spam)
     return true
 end
 
@@ -580,7 +599,7 @@ local lastLine, lastMsg, lastAuthor, lastVerdict = nil, nil, nil, false
 
 local function Filter(_, event, msg, author, _, channelName, _, flags, _, _, channelBase, _, lineID, guid)
     local cfg = PC.Config
-    if not cfg.enabled or not cfg.hideGuildAds or surrendered then return false end
+    if not cfg.enabled or surrendered or not (cfg.hideGuildAds or cfg.hideChatSpam) then return false end
     if type(msg) ~= "string" then return false end
     if IsSecret and (IsSecret(msg) or IsSecret(lineID) or IsSecret(author)) then return false end
 
@@ -616,7 +635,8 @@ function GuildAds:IsInstalled()
 end
 
 function GuildAds:Sync()
-    local wanted = PC.Config.enabled and PC.Config.hideGuildAds and not surrendered
+    local cfg = PC.Config
+    local wanted = cfg.enabled and (cfg.hideGuildAds or cfg.hideChatSpam) and not surrendered
 
     if wanted and not installed then
         if type(_G.ChatFrame_AddMessageEventFilter) ~= "function" then return end
@@ -634,8 +654,9 @@ function GuildAds:Sync()
 end
 
 --- Switched on by hand, which is also the way back from having surrendered.
-function GuildAds:SetEnabled(on)
-    PC.Config.hideGuildAds = on and true or false
+--- key is the setting: hideGuildAds unless told hideChatSpam.
+function GuildAds:SetEnabled(on, key)
+    PC.Config[key or "hideGuildAds"] = on and true or false
     if PC.Config.Save then PC.Config:Save() end
     if on then failures, surrendered = 0, false end
     self:Sync()

@@ -45,6 +45,7 @@ local MINIMAL = {
     shortChannelNames = false,  -- the client's own channel wording
     urlLinks = false,           -- no filter on the client's chat events
     hideGuildAds = false,       -- nor this one
+    hideChatSpam = false,       -- which this shares
     maxLines = 0,               -- the message buffer never reallocated
     edgeToEdge = false,         -- no protected function called or hooked
 
@@ -73,7 +74,7 @@ local TRY_GROUPS = {
         "showBottomButton", "showVoiceButtons", "showCombatLogBar",
     },
     links = { "urlLinks" },
-    ads = { "hideGuildAds" },
+    ads = { "hideGuildAds", "hideChatSpam" },
     channels = { "shortChannelNames" },
     buffer = { "maxLines" },
 }
@@ -277,11 +278,12 @@ PeaversCommons.SlashCommands:Register(addonName, "pchat", {
                 .. "/pchat minimal again puts it all back.")
     end,
     safe = function()
-        -- Everything that touches an incoming line: the URL filter, the guild
-        -- advert filter, and the channel abbreviations. A toggle, because a
+        -- Everything that touches an incoming line: the URL filter, the advert
+        -- and spam filter, and the channel abbreviations. A toggle, because a
         -- diagnostic you cannot undo is a trap.
         local cfg = PC.Config
-        local goingSafe = cfg.urlLinks or cfg.shortChannelNames or cfg.hideGuildAds
+        local goingSafe = cfg.urlLinks or cfg.shortChannelNames
+            or cfg.hideGuildAds or cfg.hideChatSpam
 
         cfg.urlLinks = not goingSafe
         cfg.shortChannelNames = not goingSafe
@@ -290,15 +292,19 @@ PeaversCommons.SlashCommands:Register(addonName, "pchat", {
         PC.Links:Resume()
         PC.Links:Sync()
 
-        -- Put back as it was, not switched on: the advert filter is off by
+        -- Put back as they were, not switched on: both of these are off by
         -- default, and two presses of a diagnostic must not turn on a feature
         -- somebody never chose.
         if goingSafe then
             cfg.guildAdsBeforeSafe = cfg.hideGuildAds and true or false
+            cfg.chatSpamBeforeSafe = cfg.hideChatSpam and true or false
             PC.GuildAds:SetEnabled(false)
+            PC.GuildAds:SetEnabled(false, "hideChatSpam")
         else
             PC.GuildAds:SetEnabled(cfg.guildAdsBeforeSafe == true)
+            PC.GuildAds:SetEnabled(cfg.chatSpamBeforeSafe == true, "hideChatSpam")
             cfg.guildAdsBeforeSafe = nil
+            cfg.chatSpamBeforeSafe = nil
             cfg:Save()
         end
         if cfg.shortChannelNames then PC.Channels:Apply() else PC.Channels:Restore() end
@@ -330,6 +336,20 @@ PeaversCommons.SlashCommands:Register(addonName, "pchat", {
             PC.GuildAds:RemoveWord(word)
         else
             Utils.Print(PC, "Usage: /pchat ads [on | off | words | add <word> | remove <word>]")
+        end
+    end,
+    spam = function(rest)
+        local verb = tostring(rest or ""):match("^%s*(%S*)"):lower()
+
+        if verb == "" then
+            PC.GuildAds:Show()
+        elseif verb == "on" or verb == "off" then
+            PC.GuildAds:SetEnabled(verb == "on", "hideChatSpam")
+            Utils.Print(PC, verb == "on"
+                and "Hiding skill link spam and repeated lines. /pchat spam shows what was hidden."
+                or "Skill link spam and repeated lines are shown again. /pchat spam on hides them.")
+        else
+            Utils.Print(PC, "Usage: /pchat spam [on | off]")
         end
     end,
     trace = function(rest)
@@ -410,13 +430,13 @@ PeaversCommons.SlashCommands:Register(addonName, "pchat", {
     end,
     info = function()
         Utils.Print(PC, string.format("%d chat window(s) skinned. Clickable URLs: %s. Copy button: %s. "
-            .. "Guild adverts: %s.",
+            .. "Guild adverts: %s. Spam: %s. %d line(s) hidden this session.",
             PC.Frames:Count(),
             PC.Config.urlLinks and "on" or "off",
             PC.Config.copyButton and "on" or "off",
-            PC.Config.hideGuildAds
-                and string.format("%d hidden this session", PC.GuildAds:Count())
-                or "shown"))
+            PC.Config.hideGuildAds and "hidden" or "shown",
+            PC.Config.hideChatSpam and "hidden" or "shown",
+            PC.GuildAds:Count()))
     end,
     debug = function()
         PC.Config.debugMode = not PC.Config.debugMode
@@ -433,6 +453,8 @@ PeaversCommons.SlashCommands:Register(addonName, "pchat", {
         print("  /pchat ads on | off - Hide guild adverts, or stop")
         print("  /pchat ads words - The words that hide a line on their own")
         print("  /pchat ads add <word> | remove <word> - Edit that list; * matches anything")
+        print("  /pchat spam - Show the lines hidden this session, and why")
+        print("  /pchat spam on | off - Hide skill link spam and repeated lines, or stop")
         print("  /pchat minimal - Toggle down to just a background and a font")
         print("  /pchat without <group> - Take one group away, cumulatively, to find a culprit")
         print("  /pchat try <group> - Hand one group back while minimal")

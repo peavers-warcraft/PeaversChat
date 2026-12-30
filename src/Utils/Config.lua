@@ -220,6 +220,11 @@ local PC_DEFAULTS = {
     guildAdWords = { "recruit", "<*>" },
     guildAdsNoticed = false,
 
+    -- Skill links with nothing said around them, and the same line over and
+    -- over from one person. Off, and logged, for the same reasons.
+    hideChatSpam = false,
+    chatSpamNoticed = false,
+
     ----------------------------------------------------------------------------
     -- Copy
     ----------------------------------------------------------------------------
