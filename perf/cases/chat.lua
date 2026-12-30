@@ -782,8 +782,14 @@ local function Stranger()
     return "Player-1-S" .. strangers
 end
 
+local linkIDs, nextLinkID = {}, 1953
 local function Link(kind, name)
-    return ("|cff71d5ff|H%s:1953:0|h[%s]|h|r"):format(kind, name)
+    -- An id of its own per name, as the client's links have.
+    if not linkIDs[name] then
+        nextLinkID = nextLinkID + 1
+        linkIDs[name] = nextLinkID
+    end
+    return ("|cff71d5ff|H%s:%d:0|h[%s]|h|r"):format(kind, linkIDs[name], name)
 end
 
 local BLINK, KICK, FIREBALL = Link("spell", "Blink"), Link("spell", "Kick"), Link("spell", "Fireball")
@@ -801,6 +807,12 @@ local SPAM = {
 local NOT_SPAM = {
     "what is " .. BLINK,
     BLINK .. "?",
+    "what's " .. BLINK,
+    SWORD .. " " .. Link("achievement", "Ahead of the Curve"),
+    BLINK .. " |Hurl:www.example.com|h[www.example.com]|h",
+    "group for " .. Link("achievement", "Ahead of the Curve"),
+    -- One name, three item levels: three things for sale.
+    "WTS |Hitem:1::1|h[Boots]|h |Hitem:1::2|h[Boots]|h |Hitem:1::3|h[Boots]|h",
     "LFM " .. Link("achievement", "Ahead of the Curve"),
     "LF " .. Link("enchant", "Enchant Weapon - Crusader"),
     Link("trade", "Blacksmithing"),
@@ -840,6 +852,13 @@ do
     assert(Say("WTS boosts, cheap and fast", Stranger()) == false, "somebody else's first copy was hidden")
     assert(Say("inv pls") == false and Say("inv pls") == false, "a short reply said twice was hidden")
 
+    assert(Say("Спасибо!") == false and Say("Спасибо!") == false, "a short Cyrillic reply said twice was hidden")
+    assert(Say("Продаю бусты быстро") == false and Say("Продаю бусты быстро!") == true,
+        "a repeated Cyrillic line was not hidden")
+    assert(Say("WTS |Hitem:1::1|h[Boots of Speed]|h") == false and Say("WTS |Hitem:1::2|h[Boots of Speed]|h") == false,
+        "a different item with the same name was taken for a repeat")
+    assert(Say("wts:!! |Hitem:1::1|h[Boots of Speed]|h") == true, "a repeated item line was not hidden")
+
     Stubs.time = Stubs.time + 299
     assert(Say("WTS boosts, cheap and fast") == true, "a repeat inside five minutes was not hidden")
     Stubs.time = Stubs.time + 2
@@ -850,6 +869,12 @@ do
     for i = 1, 3 do
         assert(Deliver(chatFrames[i], "CHAT_MSG_CHANNEL", "selling flasks in the city", { lineID = 999998, guid = who }) == false,
             "a line was taken for a repeat of itself in another window")
+    end
+
+    for _ = 1, 2 do
+        assert(Deliver(trade, "CHAT_MSG_CHANNEL", ADVERTS[1],
+            { channel = "4. GuildRecruitment - City", base = "GuildRecruitment - City", guid = who }) == false,
+            "a repeated advert in the GuildRecruitment channel was hidden as spam")
     end
 
     friendGUID = Stranger()

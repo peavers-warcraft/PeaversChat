@@ -29,7 +29,7 @@ local _, PC = ...
 local ChatSpam = {}
 PC.ChatSpam = ChatSpam
 
-local find, gmatch, gsub, lower = string.find, string.gmatch, string.gsub, string.lower
+local find, match, gmatch, gsub, lower = string.find, string.match, string.gmatch, string.gsub, string.lower
 
 -- Enchants, professions and items are not here: those links are how people
 -- trade, and a bare one in Trade is a shop window.
@@ -44,6 +44,8 @@ local PURPOSE = {
     need = true, want = true, inv = true, invite = true, pst = true, free = true,
     what = true, whats = true, how = true, where = true, which = true,
     who = true, why = true, when = true, does = true, is = true, anyone = true,
+    any = true, can = true, group = true, forming = true, invites = true,
+    trade = true, trading = true,
 }
 
 local SAME_LINK_LIMIT = 3
@@ -52,13 +54,16 @@ local SAME_LINK_LIMIT = 3
 local function LinkSpam(msg)
     if not find(msg, "|H", 1, true) then return nil end
 
-    local skills, seen = 0, {}
-    for kind, name in gmatch(msg, "|H(%a+)[^|]*|h(.-)|h") do
-        if SKILL_LINKS[kind] then skills = skills + 1 end
-        seen[name] = (seen[name] or 0) + 1
-        if seen[name] == SAME_LINK_LIMIT then return "the same link over and over" end
+    local skills, others, seen = 0, 0, {}
+    -- Counted by what is linked, not by name: three drops of one item at
+    -- different item levels read the same and are three different things.
+    for link, kind in gmatch(msg, "|H((%a+)[^|]*)|h.-|h") do
+        if SKILL_LINKS[kind] then skills = skills + 1 else others = others + 1 end
+        seen[link] = (seen[link] or 0) + 1
+        if seen[link] == SAME_LINK_LIMIT then return "the same link over and over" end
     end
-    if skills == 0 then return nil end
+    -- An item, a profession or a web address beside the skill is something said.
+    if skills == 0 or others > 0 then return nil end
 
     local rest = lower(PC.GuildAds.Readable((gsub(msg, "|H.-|h.-|h", " "))))
     -- A question, or a number: a price, a key level, a head count.
@@ -66,7 +71,8 @@ local function LinkSpam(msg)
 
     local words = 0
     for word in gmatch(rest, "[%w\128-\255']+") do
-        if PURPOSE[word] then return nil end
+        -- "what's" and "who's" ask as much as "what" and "who" do.
+        if PURPOSE[word] or PURPOSE[match(word, "^[^']*")] then return nil end
         words = words + 1
     end
 
@@ -78,6 +84,7 @@ end
 
 local REPEAT_WINDOW = 300
 -- "yes" and "inv pls" are said twice by people who mean it both times.
+-- In characters, not bytes: a Cyrillic letter is two and a Chinese one three.
 local REPEAT_MIN_LENGTH = 12
 
 -- When each line was last shown, by sender. Two tables turned over once a
@@ -89,7 +96,10 @@ local function IsRepeat(msg, sender)
     if type(sender) ~= "string" or sender == "" then return false end
 
     local text = gsub(lower(PC.GuildAds.Readable(msg)), "[%s%p%c]+", "")
-    if #text < REPEAT_MIN_LENGTH then return false end
+    if #gsub(text, "[\128-\191]", "") < REPEAT_MIN_LENGTH then return false end
+
+    -- Two items can share a name, so what is linked is part of what was said.
+    for link in gmatch(msg, "|H([^|]*)|h") do text = text .. " " .. link end
 
     local now = _G.GetTime()
     if now - turnedAt >= REPEAT_WINDOW then

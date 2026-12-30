@@ -559,14 +559,10 @@ local function NoteFailure(err)
 end
 
 --- Why the text reads as a guild advert here, or nil.
-local function AdvertReason(event, msg, channelBase)
+local function AdvertReason(event, msg)
     local found, score = Evidence(msg)
     if not found or score < THRESHOLD then return nil end
 
-    if event == "CHAT_MSG_CHANNEL" and type(channelBase) == "string"
-        and find(lower(channelBase), "recruit", 1, true) then
-        return nil
-    end
     if event == "CHAT_MSG_WHISPER" and not WhispersInline() then return nil end
     return table.concat(found, ", ")
 end
@@ -582,11 +578,19 @@ local function Judge(event, msg, author, channelName, flags, channelBase, guid)
     if flags == "GM" or flags == "DEV" then return false end
 
     local cfg = PC.Config
-    local why, spam = cfg.hideGuildAds and AdvertReason(event, msg, channelBase) or nil, false
+    local why, spam = cfg.hideGuildAds and AdvertReason(event, msg) or nil, false
     if not why and cfg.hideChatSpam then
         why, spam = PC.ChatSpam:Reason(event, msg, author, guid), true
     end
-    if not why or KnownSender(guid) then return false end
+    if not why then return false end
+
+    -- A channel for recruitment is left alone by both sets of rules: the same
+    -- advert again every few minutes is what it is for.
+    if event == "CHAT_MSG_CHANNEL" and type(channelBase) == "string"
+        and find(lower(channelBase), "recruit", 1, true) then
+        return false
+    end
+    if KnownSender(guid) then return false end
 
     Remember(event, author, channelName, msg, why, spam)
     return true
