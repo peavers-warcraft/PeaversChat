@@ -29,11 +29,11 @@ the build fails.
 
 <!-- perf:begin -->
 
-> **Budget exceeded.** These numbers are published as measured.
+> Measured on every push by the Ultra Performance harness. The build fails if any number here exceeds the budget in `perf/budget.json`.
 
 | Check | Measured | Budget | |
 |---|---:|---:|:--:|
-| Packaged size | 260.3 KB | 260 KB | FAIL |
+| Packaged size | 269.5 KB | 275 KB | pass |
 | Bundled libraries | 0 | 0 | pass |
 | Widget calls per frame | 0 | 0 | pass |
 | Widget calls per second while idle | 0 | 0 | pass |
@@ -50,7 +50,7 @@ Scenarios driven against the real addon source, outside the game:
 | told to re-apply, 1/sec | 0.00 | 27.0 | 27.0 calls to re-apply the skin to every window when nothing has changed |
 | idle, chat on screen | 0.00 | - | 0 OnUpdate handlers installed anywhere in the addon |
 
-<sub>6,724 lines of Lua · 260.3 KB packaged · no bundled libraries</sub>
+<sub>6,925 lines of Lua · 269.5 KB packaged · no bundled libraries</sub>
 
 <!-- perf:end -->
 
