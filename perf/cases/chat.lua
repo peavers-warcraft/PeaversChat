@@ -877,6 +877,26 @@ do
             "a repeated advert in the GuildRecruitment channel was hidden as spam")
     end
 
+    -- Portals: only from a mage, whatever else the line says.
+    local mage = Stranger()
+    local askedClass = 0
+    _G.GetPlayerInfoByGUID = function(guid)
+        askedClass = askedClass + 1
+        if guid == mage then return "Magier", "MAGE" end
+        if guid == who then return "Krieger", "WARRIOR" end
+    end
+    assert(Say("WTS PORTALS to all cities, 1g tips welcome", mage) == true, "a mage's portal advert was not hidden")
+    assert(Say(Link("spell", "Portal: Stormwind") .. " 1g pst me", mage) == true, "a linked portal advert was not hidden")
+    assert(Say("LF portal to Darnassus, tipping 2g", who) == false, "somebody asking for a portal was hidden")
+    assert(Say("LF portal to Ironforge, tipping 2g", Stranger()) == false, "a sender of unknown class was hidden")
+    askedClass = 0
+    assert(Say("need a tank for the dungeon", mage) == false, "a mage was hidden for something else")
+    assert(askedClass == 0, "the class was asked for on a line with no portal in it")
+    assert(Deliver(trade, "CHAT_MSG_WHISPER", "your portal is up", { guid = mage }) == false, "a mage's whisper was hidden")
+    friendGUID = mage
+    assert(Say("portal to Darnassus is up", mage) == false, "a friend's portal was hidden")
+    _G.GetPlayerInfoByGUID = nil
+
     friendGUID = Stranger()
     assert(Say(BLINK, friendGUID) == false, "a friend's skill link was hidden")
     friendGUID = nil

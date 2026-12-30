@@ -53,8 +53,8 @@ function ConfigUI:BuildInfoPage(parentFrame)
         { header = "Chat spam" },
         "Also off until you switch it on, under Filters or with /pchat spam on. " ..
             "It hides lines that are only spell, talent or achievement links with " ..
-            "a word or two around them, lines with the same link three times, and " ..
-            "a line the same person already said in the last five minutes. " ..
+            "a word or two around them, lines with the same link three times, " ..
+            "any line with \"portal\" in it from a mage, and a line the same person already said in the last five minutes. " ..
             "Questions, trades and group searches with a link in them are left " ..
             "alone, and so are whispers, friends, guildmates and your group. " ..
             "/pchat spam lists what was hidden.",

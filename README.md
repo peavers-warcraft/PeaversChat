@@ -165,6 +165,8 @@ In public channels, say and yell it hides:
   copy is always shown, and one more every five minutes while it goes on. Case,
   punctuation and raid icons do not make it a different line, and short replies
   are never counted.
+- **"Portal" from a mage.** Any line with the word in it, typed or linked, when
+  the sender is a mage. Somebody else asking for a portal is still shown.
 
 The people who are never hidden are the same as above, and hidden lines go in the
 same log, which `/pchat spam` also opens.

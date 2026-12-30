@@ -1,7 +1,7 @@
 --------------------------------------------------------------------------------
 -- Chat spam
 --
--- The rules for the lines nobody meant to say anything with. Three of them:
+-- The rules for the lines nobody meant to say anything with. Four of them:
 --
 --  1. Skill links with next to nothing around them: "[Blink]", "lol [Fireball]",
 --     "[Kick] [Kick] [Kick]". Spells, talents and achievements. A line that
@@ -12,6 +12,8 @@
 --     says. The first copy is always shown, and one more every five minutes for
 --     as long as it goes on, so a group that is still looking is still seen.
 --     Case, punctuation and raid icons do not make it a different line.
+--  4. The word "portal" from a mage, linked or typed: portals for sale. Anybody
+--     else saying it is looking for one, and is left alone.
 --
 -- Off by default, for the same reason the guild advert filter is. Channels, say
 -- and yell only: a stranger whispering you twice may well want an answer.
@@ -21,7 +23,8 @@
 -- filter on the client's chat events rather than two.
 --
 -- Cost: rule 3 has to remember every line, so each costs a few string passes, a
--- small table and one GetTime.
+-- small table and one GetTime. Rule 4 asks the client for the sender's class,
+-- but only about a line with the word in it.
 --------------------------------------------------------------------------------
 
 local _, PC = ...
@@ -114,6 +117,16 @@ local function IsRepeat(msg, sender)
     return false
 end
 
+--- Whether a mage is selling portals. A sender the client knows nothing about
+--- yet has no class, and gets the benefit of the doubt.
+local function IsPortalAdvert(msg, guid)
+    if not find(lower(PC.GuildAds.Readable(msg)), "portal", 1, true) then return false end
+    if type(guid) ~= "string" or guid == "" or type(_G.GetPlayerInfoByGUID) ~= "function" then return false end
+
+    local _, class = _G.GetPlayerInfoByGUID(guid)
+    return class == "MAGE"
+end
+
 --- Why a line is spam, or nil when it is not. Called once per line: asking
 --- twice about the same one would call the second a repeat.
 function ChatSpam:Reason(event, msg, author, guid)
@@ -121,6 +134,7 @@ function ChatSpam:Reason(event, msg, author, guid)
 
     local reason = LinkSpam(msg)
     if reason then return reason end
+    if IsPortalAdvert(msg, guid) then return "a mage selling portals" end
 
     local sender = type(guid) == "string" and guid ~= "" and guid or author
     if IsRepeat(msg, sender) then return "said the same thing in the last five minutes" end
