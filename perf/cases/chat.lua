@@ -889,6 +889,7 @@ do
     assert(Say(Link("spell", "Portal: Stormwind") .. " 1g pst me", mage) == true, "a linked portal advert was not hidden")
     assert(Say("LF portal to Darnassus, tipping 2g", who) == false, "somebody asking for a portal was hidden")
     assert(Say("LF portal to Ironforge, tipping 2g", Stranger()) == false, "a sender of unknown class was hidden")
+    assert(Say("LFM Opening of the Dark Portal, need tank", mage) == false, "a Dark Portal group was hidden")
     askedClass = 0
     assert(Say("need a tank for the dungeon", mage) == false, "a mage was hidden for something else")
     assert(askedClass == 0, "the class was asked for on a line with no portal in it")

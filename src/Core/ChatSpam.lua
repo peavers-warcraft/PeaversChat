@@ -120,7 +120,9 @@ end
 --- Whether a mage is selling portals. A sender the client knows nothing about
 --- yet has no class, and gets the benefit of the doubt.
 local function IsPortalAdvert(msg, guid)
-    if not find(lower(PC.GuildAds.Readable(msg)), "portal", 1, true) then return false end
+    -- The Dark Portal is a place and a dungeon, not something a mage can sell.
+    local text = gsub(lower(PC.GuildAds.Readable(msg)), "dark%s+portal", "")
+    if not find(text, "portal", 1, true) then return false end
     if type(guid) ~= "string" or guid == "" or type(_G.GetPlayerInfoByGUID) ~= "function" then return false end
 
     local _, class = _G.GetPlayerInfoByGUID(guid)
